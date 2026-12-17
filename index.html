@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>万物一体，和谐共生 · H5 复刻</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#202124; font-family:"Microsoft YaHei","PingFang SC",sans-serif; }
+  #viewport { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  /* 舞台按预览效果原始像素 408 x 807 等比缩放，保证一比一 */
+  #stage { position:relative; width:408px; height:807px; overflow:hidden; background:#fff;
+           transform-origin:center center; box-shadow:0 10px 60px rgba(0,0,0,.45); }
+  .page { position:absolute; inset:0; overflow:hidden; visibility:hidden; opacity:0;
+          transition:transform .7s cubic-bezier(.22,.8,.3,1), opacity .6s ease; }
+  .page.active { visibility:visible; opacity:1; transform:translateY(0) scale(1); z-index:2; }
+  .page.prev { visibility:visible; opacity:0; transform:translateY(-8%) scale(.92); z-index:1; }
+  .page.next { visibility:visible; opacity:0; transform:translateY(100%); z-index:3; }
+  .page.leaving-down { transform:translateY(-100%); }
+
+  /* ---------- 通用元素 ---------- */
+  .arrow-up { position:absolute; left:50%; bottom:16px; transform:translateX(-50%);
+              z-index:20; animation:floatUp 1.6s ease-in-out infinite; cursor:pointer; padding:6px; }
+  .arrow-up i, #p3 .endmark i { display:block; width:20px; height:20px;
+              border-left:3px solid #fff; border-top:3px solid #fff; transform:rotate(45deg);
+              border-radius:2px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.12)); }
+  @keyframes floatUp { 0%,100%{ transform:translate(-50%,4px); opacity:.75; } 50%{ transform:translate(-50%,-6px); opacity:1; } }
+  .fade { opacity:0; transform:translateY(14px); }
+  .page.active .fade { animation:fadeIn .9s ease forwards; }
+  @keyframes fadeIn { to { opacity:1; transform:translateY(0); } }
+
+  /* ---------- 第 1 页：封面引言 ---------- */
+  #p1 { background:url("assets/bg-paper.jpg") center top / cover no-repeat; }
+  #p1 .banner { position:absolute; left:0; top:0; width:408px; height:210px; overflow:hidden; }
+  #p1 .banner img { width:100%; height:100%; object-fit:cover; object-position:center top; }
+  #p1 .title { position:absolute; left:26px; top:238px; width:370px; color:#4cb02f;
+               font-size:34px; font-weight:800; letter-spacing:1px; white-space:nowrap; }
+  #p1 .card { position:absolute; left:29px; top:340px; width:352px; height:130px;
+              background:rgba(255,255,255,.94); padding:26px 22px; }
+  #p1 .card p { font-size:15px; line-height:1.75; color:#333; letter-spacing:.5px; }
+  .quote { position:absolute; width:34px; height:34px; }
+  .quote i { position:absolute; top:2px; width:11px; height:30px; background:#54b52b;
+             transform:skewX(-18deg); border-radius:1px; }
+  .quote i:first-child { left:2px; } .quote i:last-child { left:19px; }
+  #p1 .q1 { left:28px; top:518px; }
+  #p1 .q2 { right:26px; top:676px; }
+  #p1 .para { position:absolute; left:34px; top:560px; width:342px;
+              font-size:14px; line-height:1.85; color:#40503f; letter-spacing:.6px; }
+
+  /* ---------- 第 2 页：拖动木棒 ---------- */
+  #p2 { background:#bcd88c; }
+  #p2 .hint { position:absolute; left:12px; top:12px; color:#1c9bc9; font-size:15px; font-weight:700; z-index:6; }
+  #p2 .hint .red { color:#e0362b; font-size:19px; font-weight:800; vertical-align:-1px; margin-left:2px; }
+  #p2 .round { position:absolute; right:2px; top:0; width:128px; height:100px; z-index:5;
+               object-fit:contain; object-position:right top; }
+  #compare { position:absolute; left:28px; top:109px; width:360px; height:267px; overflow:hidden; z-index:4; }
+  #compare img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center center; }
+  #compare .dry { clip-path:inset(0 0 0 var(--split,50%)); }
+  #slider { position:absolute; top:-42px; width:42px; height:695px; z-index:8;
+            left:187px; cursor:ew-resize; touch-action:none; }
+  #slider img { width:100%; height:100%; display:block; pointer-events:none; }
+  #slider .grab { position:absolute; left:-9px; top:295px; width:60px; height:60px; cursor:ew-resize; }
+  #p2 .card { position:absolute; left:29px; top:454px; width:359px; height:318px;
+              background:url("assets/paper.png") center / cover no-repeat; z-index:6; padding:20px 22px; }
+  #p2 .card h2 { text-align:center; color:#3fa62b; font-size:27px; font-weight:800;
+                  letter-spacing:2px; margin:8px 0 18px; }
+  #p2 .card p { font-size:16px; line-height:1.78; color:#222; letter-spacing:.7px; text-align:justify; }
+
+  /* ---------- 第 3 页：绿色长页（可向上滑动） ---------- */
+  #p3 { background:#bbd78c; }
+  #p3scroll { position:absolute; inset:0; overflow-y:auto; overflow-x:hidden;
+              scrollbar-width:none; -ms-overflow-style:none; }
+  #p3scroll::-webkit-scrollbar { display:none; }
+  #p3content { position:relative; width:408px; height:1420px; }
+  #p3 .big { position:absolute; left:26px; top:62px; color:#2e9121; font-size:31px;
+             font-weight:800; line-height:1.35; letter-spacing:1px; }
+  #p3 .sub { position:absolute; left:27px; top:190px; color:#2f6b35; font-size:19px;
+             line-height:1.7; letter-spacing:2px; }
+  #p3 .mountain { position:absolute; left:105px; top:330px; width:210px; opacity:.95; }
+  #p3 .cloud { position:absolute; left:0; top:430px; width:150px; height:90px; }
+  #p3 .side { position:absolute; right:20px; top:480px; color:#5c6b52; font-size:14px;
+              letter-spacing:4px; writing-mode:vertical-rl; }
+  #p3 .essay { position:absolute; left:30px; top:590px; width:348px; }
+  #p3 .essay p { font-size:15px; line-height:1.95; color:#2f4a2f; letter-spacing:.8px; margin-bottom:38px; }
+  #p3 .essay p:first-child { letter-spacing:2px; }
+  #p3 .endmark { position:absolute; left:50%; bottom:26px; transform:translateX(-50%);
+                 cursor:pointer; animation:floatUp 1.6s ease-in-out infinite; padding:6px; }
+
+  /* ---------- 第 4 页：海报 ---------- */
+  #p4 { background:#f7dfae; }
+  #p4 img { width:408px; height:807px; object-fit:cover; display:block; }
+
+  /* ---------- 页码指示 ---------- */
+  #nav { position:absolute; right:8px; top:50%; transform:translateY(-50%); z-index:50;
+         display:flex; flex-direction:column; gap:7px; }
+  #nav span { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.45);
+              box-shadow:0 0 2px rgba(0,0,0,.2); transition:all .3s; cursor:pointer; }
+  #nav span.on { background:#fff; height:16px; border-radius:3px; }
+  #tip { transition:opacity .8s; position:absolute; left:50%; bottom:6px; transform:translateX(-50%); z-index:50;
+         color:rgba(255,255,255,.75); font-size:11px; white-space:nowrap; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+
+    <!-- 第 1 页 -->
+    <section class="page active" id="p1">
+      <div class="banner fade" style="animation-delay:.05s"><img src="assets/banner.png" alt="和谐共处，绿色自然"></div>
+      <div class="title fade" style="animation-delay:.9s">万物一体，和谐共生</div>
+      <div class="card fade" style="animation-delay:2.2s"><p>生活向往，绿水青山，无拘无束，风吹草动，心中清泉，岁月如诗。</p></div>
+      <div class="quote q1 fade" style="animation-delay:3.1s"><i></i><i></i></div>
+      <div class="quote q2 fade" style="animation-delay:3.1s"><i></i><i></i></div>
+      <div class="para fade" style="animation-delay:3.8s">人的内心对自由的渴望和向往，与自然的静谧和谐完美地结合在一起。它提醒我们，生活的美好不仅仅在于物质的丰富，更在于心灵的满足和与自然的和谐共处。</div>
+      <div class="arrow-up fade" style="animation-delay:5.6s" onclick="go(1)"><i></i></div>
+    </section>
+
+    <!-- 第 2 页 -->
+    <section class="page next" id="p2">
+      <div class="hint fade" style="animation-delay:.2s">左右拖动木棒 <span class="red">➜</span></div>
+      <img class="round fade" style="animation-delay:.2s" src="assets/round.png" alt="">
+      <div id="compare" class="fade" style="animation-delay:.5s">
+        <img class="green" src="assets/head-green.jpg" alt="">
+        <img class="dry" src="assets/head-dry.jpg" alt="">
+      </div>
+      <div id="slider" class="fade" style="animation-delay:.7s">
+        <img src="assets/slider.png" alt="">
+        <div class="grab"></div>
+      </div>
+      <div class="card fade" style="animation-delay:1.1s">
+        <h2>- 万物一体 -</h2>
+        <p>人类群体之间的社会共生、人与禽畜共生、人与植物共生、人与微生物共生等，都是人类表现出的共生关系，共生关系的改变最终也会影响人类的生存和发展。人不可以凌驾于自然和其他物种之上，求同存异、和谐共生才是构建人与自然关系的唯一选择。</p>
+      </div>
+      <div class="arrow-up fade" style="animation-delay:1.8s" onclick="go(1)"><i></i></div>
+    </section>
+
+    <!-- 第 3 页 -->
+    <section class="page next" id="p3">
+      <div id="p3scroll">
+        <div id="p3content">
+          <div class="big">仁者以<br>天地万物为一体</div>
+          <div class="sub">天地与我并生<br>而万物与我为一</div>
+          <img class="mountain" src="assets/mountain.png" alt="">
+          <svg class="cloud" viewBox="0 0 150 90" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+            <path d="M2 22h34c-8 0-12 6-12 11s5 10 12 10h30c-6 0-9 4-9 9s4 9 10 9h48"/>
+            <path d="M2 38h20M2 54h14"/>
+            <path d="M100 62h34"/>
+          </svg>
+          <div class="side">向上滑动</div>
+          <div class="essay">
+            <p>万物并育而不相害，道并行而不相悖。</p>
+            <p>只有携手努力，共同走好全球生态文明之路，才能形成保护地球家园的强大合力，共同开启构建地球生命共同体的新篇章。</p>
+            <p>以自然之道，养万物之生，从保护自然中寻找发展机遇，实现生态环境保护和经济高质量发展双赢，</p>
+            <p>中国坚定不移走生态优先、绿色发展之路</p>
+            <p>用实际行动守护人类共同的地球家园<br>书写了人与自然和谐共生的美好画卷</p>
+          </div>
+          <div class="endmark" onclick="go(1)"><i></i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第 4 页 -->
+    <section class="page next" id="p4">
+      <img src="assets/poster.jpg" alt="让和谐、优美的环境 因我们而更美好">
+    </section>
+
+    <div id="nav"><span class="on"></span><span></span><span></span><span></span></div>
+    <div id="tip">上滑 / 滚轮 / 点击箭头 翻页 · 第 2 页可左右拖动木棒</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage'), pages=[].slice.call(document.querySelectorAll('.page'));
+  var dots=[].slice.call(document.querySelectorAll('#nav span'));
+  var cur=0, busy=false, autoSlider=null, p3Timer=null;
+  var slider=document.getElementById('slider'), sliderRoot=document.getElementById('p2');
+  var split=50, dragging=false, userTouched=false;
+
+  /* 舞台等比缩放：任何屏幕上都是 408x807 的一比一 */
+  function fit(){
+    var s=Math.min(innerWidth/408, innerHeight/807);
+    stage.style.transform='scale('+s+')';
+  }
+  fit(); addEventListener('resize',fit);
+
+  /* 调试/预览参数：?p=2 直接打开第 2 页，&still=1 关闭入场动画用于静态查看 */
+  var qs=location.search;
+  var still=/still=1/.test(qs);
+  var pm=qs.match(/[?&]p=(\d)/);
+
+  /* 滑杆交互：左侧绿色生机 / 右侧枯黄，随木棒左右移动切换 */
+  function setSplit(v){
+    split=Math.max(0,Math.min(100,v));
+    sliderRoot.style.setProperty('--split',split+'%');
+    slider.style.left=(28+split*3.6-21)+'px';
+  }
+  setSplit(50);
+  function pointX(e){ return (e.touches?e.touches[0].clientX:e.clientX); }
+  function startDrag(e){
+    dragging=true; userTouched=true; stopAuto();
+    e.preventDefault();
+  }
+  function moveDrag(e){
+    if(!dragging) return;
+    e.preventDefault();
+    var rect=stage.getBoundingClientRect();
+    var scale=rect.width/408;
+    var x=(pointX(e)-rect.left)/scale;
+    setSplit((x-28)/360*100);
+  }
+  function endDrag(){ dragging=false; }
+  slider.addEventListener('mousedown',startDrag);
+  slider.addEventListener('touchstart',startDrag,{passive:false});
+  addEventListener('mousemove',moveDrag);
+  addEventListener('touchmove',moveDrag,{passive:false});
+  addEventListener('mouseup',endDrag); addEventListener('touchend',endDrag);
+
+  /* 进入第 2 页自动演示一次左右拖动（对应预览效果中的演示） */
+  function startAuto(){
+    if(userTouched) return;
+    stopAuto();
+    var t0=performance.now();
+    autoSlider=requestAnimationFrame(function step(t){
+      var k=(t-t0)/1000;
+      var v=50+46*Math.sin(k*1.05-0.4);
+      setSplit(v);
+      if(k<8 && !userTouched) autoSlider=requestAnimationFrame(step);
+      else setSplit(50);
+    });
+  }
+  function stopAuto(){
+    if(autoSlider){ cancelAnimationFrame(autoSlider); autoSlider=null; }
+    if(p3Timer){ clearInterval(p3Timer); p3Timer=null; }
+  }
+
+  /* 第 3 页长页自动向上滚动演示，手动滚动立即接管 */
+  var sc=document.getElementById('p3scroll');
+  function startP3Auto(){
+    if(p3Timer) clearInterval(p3Timer);
+    var t0=performance.now();
+    p3Timer=setInterval(function(){
+      var max=sc.scrollHeight-sc.clientHeight;
+      var p=(performance.now()-t0)/7000;
+      sc.scrollTop=Math.min(max,max*(p<1?p:1));
+      if(p>=1) { clearInterval(p3Timer); p3Timer=null; }
+    },16);
+  }
+  sc.addEventListener('wheel',function(){ if(p3Timer){clearInterval(p3Timer);p3Timer=null;} },{passive:true});
+  sc.addEventListener('touchstart',function(){ if(p3Timer){clearInterval(p3Timer);p3Timer=null;} },{passive:true});
+
+  /* 翻页 */
+  function go(dir){
+    if(busy) return;
+    var n=cur+dir;
+    if(n<0||n>=pages.length) return;
+    /* 长页未滚到底时，上滑先滚长页 */
+    if(dir>0 && cur===2){ var max=sc.scrollHeight-sc.clientHeight; if(sc.scrollTop<max-20){ sc.scrollTo({top:max,behavior:'smooth'}); return; } }
+    if(dir<0 && cur===3){ /* 回到长页底部 */ }
+    busy=true; stopAuto();
+    var from=pages[cur], to=pages[n];
+    /* 重新触发入场动画 */
+    [].slice.call(to.querySelectorAll('.fade')).forEach(function(el){
+      el.style.animation='none'; void el.offsetWidth; el.style.animation='';
+    });
+    to.className='page '+(dir>0?'next':'prev');
+    void to.offsetWidth;
+    from.className='page '+(dir>0?'prev':'next');
+    to.className='page active';
+    dots[cur].classList.remove('on'); dots[n].classList.add('on');
+    cur=n;
+    setTimeout(function(){ busy=false; if(cur===1) startAuto(); if(cur===2){ sc.scrollTop=0; startP3Auto(); } },720);
+  }
+  window.go=go;
+
+  /* 滚轮 / 触摸 / 键盘 */
+  var wheelLock=0;
+  addEventListener('wheel',function(e){
+    if(cur===2){ var max=sc.scrollHeight-sc.clientHeight;
+      if((e.deltaY>0&&sc.scrollTop<max)|| (e.deltaY<0&&sc.scrollTop>0)) return; }
+    var now=Date.now(); if(now-wheelLock<750||Math.abs(e.deltaY)<8) return; wheelLock=now;
+    go(e.deltaY>0?1:-1);
+  },{passive:true});
+  var ty=0;
+  addEventListener('touchstart',function(e){ ty=e.touches[0].clientY; },{passive:true});
+  addEventListener('touchend',function(e){
+    if(cur===2){ var max=sc.scrollHeight-sc.clientHeight;
+      if((ty-e.changedTouches[0].clientY>0&&sc.scrollTop<max)||(ty-e.changedTouches[0].clientY<0&&sc.scrollTop>0)) return; }
+    var d=ty-e.changedTouches[0].clientY;
+    if(Math.abs(d)>50) go(d>0?1:-1);
+  },{passive:true});
+  addEventListener('keydown',function(e){
+    if(e.key==='ArrowDown'||e.key===' '||e.key==='PageDown'){ e.preventDefault(); go(1); }
+    if(e.key==='ArrowUp'||e.key==='PageUp'){ e.preventDefault(); go(-1); }
+  });
+  setTimeout(function(){ var t=document.getElementById('tip'); if(t) t.style.opacity='0'; },4000);
+  dots.forEach(function(d,i){ d.addEventListener('click',function(){ if(i!==cur) go(i>cur?1:-1); }); });
+
+  if(pm){
+    var idx=Math.max(0,Math.min(pages.length-1,+pm[1]-1));
+    pages.forEach(function(pg,i){ pg.className='page '+(i===idx?'active':'next'); dots[i].classList.toggle('on',i===idx); });
+    cur=idx;
+    if(still){
+      [].slice.call(document.querySelectorAll('.fade')).forEach(function(el){
+        el.style.animation='none'; el.style.opacity='1'; el.style.transform='none';
+      });
+      userTouched=true;
+      document.getElementById('tip').style.display='none';
+    }
+    if(idx===2&&still){ sc.scrollTop=0; }
+  }
+})();
+</script>
+</body>
+</html>
